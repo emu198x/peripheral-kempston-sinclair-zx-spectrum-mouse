@@ -206,4 +206,15 @@ mod tests {
         assert_eq!(MouseButton::from_name("middle"), Some(MouseButton::Middle));
         assert_eq!(MouseButton::from_name("fire"), None);
     }
+
+    #[test]
+    fn every_documented_button_name_resolves() {
+        for (name, button) in [
+            ("left", MouseButton::Left),
+            ("right", MouseButton::Right),
+            ("middle", MouseButton::Middle),
+        ] {
+            assert_eq!(MouseButton::from_name(name), Some(button), "{name}");
+        }
+    }
 }
