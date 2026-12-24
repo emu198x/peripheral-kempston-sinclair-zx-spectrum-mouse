@@ -58,12 +58,12 @@ is on docs.rs.
 
 The tests are unit tests in
 [`src/lib.rs`](https://github.com/emu198x/peripheral-kempston-sinclair-zx-spectrum-mouse/blob/main/crates/emu198x-peripheral-kempston-sinclair-zx-spectrum-mouse/src/lib.rs).
-They name no outside source. The port decoding follows Fuse's `kempmouse.c`,
-as the source's header comment records.
+The port decoding is the ZX Spectrum Next's, from *ZX Spectrum Next Programming
+Notes* (Theodore (Alex) Evans, 2019).
 
 | Area | Checked against |
 |---|---|
-| Port decoding | Fuse's `kempmouse.c`, with one addition (see Uncertainties); the tests name no other source |
+| Port decoding | The ZX Spectrum Next's port table, for all 65,536 ports (see Uncertainties) |
 | Counter wrapping and Y direction | The crate's own behaviour; no outside source named |
 | Buttons | The crate's own behaviour; no outside source named |
 
@@ -83,12 +83,9 @@ No accuracy bugs are open against this crate.
 
 These are places where I don't know that the crate is right.
 
-- **Port decoding.** I took the decoding from Fuse, an emulator, and not from
-  a measurement of a real interface. I added one rule: A7 must be high. Fuse's
-  masks alone would also select the buttons at `$001F`, the Kempston
-  joystick's port, where the two would fight over the bus. Every mouse port has
-  A7 high and `$1F` has it low. I have no measurement from real hardware to
-  say whether the real interface decodes A7.
+- **Port decoding.** I have no document or measurement for the original
+  interface. The crate ignores A12 to A15 and decodes every other address line,
+  as the ZX Spectrum Next does. A real interface may answer more ports than that.
 
 ## Not modelled
 
