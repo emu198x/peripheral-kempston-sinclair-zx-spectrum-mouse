@@ -5,19 +5,15 @@
 //! decoded ports. Software reads a counter twice and takes the difference, so
 //! the counters simply wrap.
 //!
-//! | Port | Decode (mask / value) | Reads |
-//! |---|---|---|
-//! | `$FADF` | `$0121` / `$0001` | buttons, active low: bit 0 right, bit 1 left, bit 2 middle |
-//! | `$FBDF` | `$0521` / `$0101` | X counter, rising to the right |
-//! | `$FFDF` | `$0521` / `$0501` | Y counter, rising as the mouse moves *up* |
+//! | Port | Reads |
+//! |---|---|
+//! | `$FADF` | buttons, active low: bit 0 right, bit 1 left, bit 2 middle |
+//! | `$FBDF` | X counter, rising to the right |
+//! | `$FFDF` | Y counter, rising as the mouse moves *up* |
 //!
-//! The decoding follows Fuse's `kempmouse.c` (GPL-2, used for facts only),
-//! with one addition: A7 must be high. All three ports have A5 low and A0
-//! high, inside a Kempston joystick's own partial decode, and Fuse's masks
-//! alone would also select the buttons at `$001F`, the joystick's canonical
-//! port, where the two would fight over the bus. Every mouse port has A7
-//! high and `$1F` has it low, so requiring it keeps the joystick's port the
-//! joystick's. A machine hosting both still asks the mouse first.
+//! Address lines A12 to A15 are ignored and the rest are decoded, as on the ZX
+//! Spectrum Next. We have no document for the original interface's decoding.
+//! None of these ports is a Kempston joystick's `$1F`.
 
 use emu198x_bus_sinclair_zx_spectrum::Peripheral;
 
@@ -106,18 +102,18 @@ impl KempstonMouse {
         }
     }
 
+    /// The mouse register that an I/O read of `port` selects, if any.
+    ///
+    /// This is the ZX Spectrum Next's decoding, from the port table in "ZX Spectrum
+    /// Next Programming Notes" (Theodore (Alex) Evans, 9 October 2019). We have no
+    /// document for the original Kempston interface's own decoding, which may differ.
     fn register(port: u16) -> Option<Register> {
-        if port & 0x0080 == 0 {
-            return None;
-        }
-        if port & 0x0121 == 0x0001 {
-            Some(Register::Buttons)
-        } else if port & 0x0521 == 0x0101 {
-            Some(Register::X)
-        } else if port & 0x0521 == 0x0501 {
-            Some(Register::Y)
-        } else {
-            None
+        // The Next ignores A12-A15 and decodes every other address line.
+        match port & 0x0FFF {
+            0x0ADF => Some(Register::Buttons),
+            0x0BDF => Some(Register::X),
+            0x0FDF => Some(Register::Y),
+            _ => None,
         }
     }
 }
@@ -168,16 +164,12 @@ mod tests {
     }
 
     #[test]
-    fn decoding_is_partial() {
+    fn only_a12_to_a15_are_ignored() {
         let m = attached();
-        // A0 and A7 high with A5 and A8 low is enough for the buttons.
-        assert!(m.claims_port(0x0081));
-        // The joystick's canonical port is never the mouse.
-        assert!(!m.claims_port(0x001F));
-        // A5 high is never the mouse.
-        assert!(!m.claims_port(0xFAFF));
-        // A0 low is the ULA.
-        assert!(!m.claims_port(0xFADE));
+        for port in 0..=u16::MAX {
+            let canonical = matches!(port | 0xF000, 0xFADF | 0xFBDF | 0xFFDF);
+            assert_eq!(m.claims_port(port), canonical, "{port:04X}");
+        }
     }
 
     #[test]
